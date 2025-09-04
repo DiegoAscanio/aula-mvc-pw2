@@ -1,0 +1,366 @@
+<style scoped>
+    body { font-family: system-ui, Arial, sans-serif; line-height: 1.6; margin: 2rem; }
+    h1, h2, h3 { color: #333; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+    th, td { border: 1px solid #ccc; padding: 0.5rem; text-align: left; }
+    th { background: #f0f0f0; }
+    @media print {
+      pre {
+        white-space: pre-wrap;
+        width: 100%;
+        overflow-x: auto;
+      }
+    }
+</style>
+
+<h1>MVC, CRUD e Servlets/JSP (Java Web)</h1>
+<p><strong>Objetivo:</strong> apresentar os conceitos de cliente/servidor, MVC e CRUD aplicados ao desenvolvimento web com Java (Servlets e JSP), com ênfase prática na <strong>camada de Modelo</strong> usando <strong>ArrayList em memória</strong> para persistência temporária, preparando o terreno para, em aulas futuras, integrar bancos relacionais.</p>
+<hr />
+<h2>1) Visão geral: Cliente ⇄ Servidor (HTTP)</h2>
+<ul>
+<li><strong>Cliente</strong>: o navegador (ou outro agente, como <code>curl</code>/aplicativo móvel) que envia <strong>requisições HTTP</strong> (GET, POST, PUT, DELETE...).</li>
+<li><strong>Servidor</strong>: a aplicação Java que recebe a requisição, processa regras de negócio e responde com <strong>HTTP</strong> (HTML, JSON etc.).</li>
+<li><strong>HTTP</strong> (simplificado):</li>
+<li><strong>Métodos</strong>:<ul>
+<li><strong>GET</strong> → ler/consultar recursos.</li>
+<li><strong>POST</strong> → criar recursos.</li>
+<li><strong>PUT</strong> → atualizar recursos (integrais ou idempotentes).</li>
+<li><strong>DELETE</strong> → remover recursos.</li>
+</ul>
+</li>
+<li><strong>Request</strong> contém: URL, método, cabeçalhos, parâmetros/ corpo.</li>
+<li><strong>Response</strong> contém: status (200, 201, 404...), cabeçalhos e corpo (HTML/JSON).</li>
+</ul>
+<hr />
+<h2>2) MVC em poucas palavras</h2>
+<ul>
+<li><strong>M (Model/Modelo)</strong>: <strong>dados + regras de negócio</strong>. Define as entidades da aplicação e como manipulá‑las. Nesta aula, persistiremos <strong>em memória</strong> usando <code>ArrayList</code>.</li>
+<li><strong>V (View/Visão)</strong>: <strong>apresentação</strong>. Usaremos <strong>JSP</strong> para renderizar HTML (idealmente com JSTL/EL e sem scriptlets).</li>
+<li><strong>C (Controller/Controle)</strong>: recebe a requisição HTTP, coordena o fluxo (chama o Modelo) e escolhe a View. Em Java Web, tipicamente um <strong>Servlet</strong>.</li>
+</ul>
+<blockquote>
+<p>Benefícios do MVC: separação de responsabilidades, testes mais fáceis, manutenção e evolução do código com menos acoplamento.</p>
+</blockquote>
+<hr />
+<h2>3) CRUD: o ciclo básico de dados</h2>
+<ul>
+<li><strong>Create</strong> (criar), <strong>Read</strong> (ler), <strong>Update</strong> (atualizar), <strong>Delete</strong> (excluir). Quase toda aplicação de cadastro gira em torno disso.</li>
+<li>Mapeamento comum com HTTP:</li>
+<li>Create → <strong>POST</strong></li>
+<li>Read (listar/detalhar) → <strong>GET</strong></li>
+<li>Update → <strong>PUT</strong> (ou <strong>POST</strong> com <em>override</em>)</li>
+<li>Delete → <strong>DELETE</strong> (ou <strong>POST</strong> com <em>override</em>)</li>
+</ul>
+<blockquote>
+<p>Navegadores não enviam PUT/DELETE por formulários HTML puros; costuma‑se usar AJAX (fetch) ou um <strong>método escondido</strong> (<code>_method=PUT/DELETE</code>) tratado por um filtro.</p>
+</blockquote>
+<hr />
+<h2>4) O que é um <strong>Servlet</strong> (Camada de Controle)</h2>
+<ul>
+<li>Classe Java que <strong>estende <code>HttpServlet</code></strong> e responde a URLs específicas (mapeadas por anotação <code>@WebServlet</code> ou <code>web.xml</code>).</li>
+<li><strong>Ciclo de vida</strong> (resumo): <code>init()</code> (uma vez), <code>service()</code>/<code>doGet</code>/<code>doPost</code>/<code>doPut</code>/<code>doDelete</code> (por requisição), <code>destroy()</code> (antes de descarregar).</li>
+<li>Responsabilidades típicas no <strong>Controller</strong>:</li>
+<li>Ler parâmetros/corpo da requisição.</li>
+<li>Chamar o <strong>Modelo</strong> (repositório/serviço) para executar regras/CRUD.</li>
+<li>Encaminhar para uma <strong>JSP</strong> (forward) ou enviar JSON/redirecionar.</li>
+</ul>
+<hr />
+<h2>5) Ênfase no <strong>Modelo</strong>: persistência em memória com <code>ArrayList</code></h2>
+<p>A seguir, um exemplo de <strong>entidade</strong>, <strong>repositório</strong> e <strong>implementação em memória</strong> (didática). Em aulas futuras, trocaremos por JDBC/JPA.</p>
+<h3>5.1) Entidade de domínio</h3>
+<pre><code class="language-java">// src/main/java/com/exemplo/model/User.java
+package com.exemplo.model;
+
+import java.util.Objects;
+
+public class User {
+    private Long id;
+    private String nome;
+    private String email;
+
+    public User() {}
+
+    public User(Long id, String nome, String email) {
+        this.id = id;
+        this.nome = nome;
+        this.email = email;
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    public String getNome() { return nome; }
+    public void setNome(String nome) { this.nome = nome; }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        User user = (User) o;
+        return Objects.equals(id, user.id);
+    }
+
+    @Override
+    public int hashCode() { return Objects.hash(id); }
+}
+</code></pre>
+<h3>5.2) Contrato do repositório (CRUD)</h3>
+<pre><code class="language-java">// src/main/java/com/exemplo/repo/UserRepository.java
+package com.exemplo.repo;
+
+import com.exemplo.model.User;
+import java.util.*;
+
+public interface UserRepository {
+    User create(User user);              // C
+    Optional&lt;User&gt; findById(Long id);    // R
+    List&lt;User&gt; findAll();                // R
+    User update(User user);              // U
+    boolean deleteById(Long id);         // D
+}
+</code></pre>
+<h3>5.3) Implementação em memória com <code>ArrayList</code></h3>
+<pre><code class="language-java">// src/main/java/com/exemplo/repo/InMemoryUserRepository.java
+package com.exemplo.repo;
+
+import com.exemplo.model.User;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
+
+public class InMemoryUserRepository implements UserRepository {
+    private final List&lt;User&gt; users = new ArrayList&lt;&gt;();
+    private final AtomicLong seq = new AtomicLong(1);
+
+    @Override
+    public synchronized User create(User u) {
+        u.setId(seq.getAndIncrement());
+        users.add(u);
+        return u;
+    }
+
+    @Override
+    public synchronized Optional&lt;User&gt; findById(Long id) {
+        return users.stream().filter(u -&gt; Objects.equals(u.getId(), id)).findFirst();
+    }
+
+    @Override
+    public synchronized List&lt;User&gt; findAll() {
+        return new ArrayList&lt;&gt;(users); // cópia defensiva
+    }
+
+    @Override
+    public synchronized User update(User u) {
+        if (u.getId() == null) throw new IllegalArgumentException(&quot;id obrigatório para update&quot;);
+        Optional&lt;User&gt; opt = findById(u.getId());
+        if (opt.isEmpty()) throw new NoSuchElementException(&quot;Usuário não encontrado&quot;);
+        User existente = opt.get();
+        existente.setNome(u.getNome());
+        existente.setEmail(u.getEmail());
+        return existente;
+    }
+
+    @Override
+    public synchronized boolean deleteById(Long id) {
+        return users.removeIf(u -&gt; Objects.equals(u.getId(), id));
+    }
+}
+</code></pre>
+<blockquote>
+<p>Observações didáticas: uso de <code>synchronized</code> evita condições de corrida neste exemplo simples. Em produção, considerar coleções concorrentes, serviços/DAO, camadas, transações etc.</p>
+</blockquote>
+<hr />
+<h2>6) Controle com <strong>Servlets</strong>: mapeando GET/POST/PUT/DELETE</h2>
+<pre><code class="language-java">// src/main/java/com/exemplo/web/UsersServlet.java
+package com.exemplo.web;
+
+import com.exemplo.model.User;
+import com.exemplo.repo.*;
+
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import java.util.List;
+import java.util.NoSuchElementException;
+
+@WebServlet(name = &quot;UsersServlet&quot;, urlPatterns = &quot;/users&quot;)
+public class UsersServlet extends HttpServlet {
+    private UserRepository repo;
+
+    @Override
+    public void init() throws ServletException {
+        ServletContext ctx = getServletContext();
+        synchronized (ctx) {
+            if (ctx.getAttribute(&quot;userRepo&quot;) == null) {
+                ctx.setAttribute(&quot;userRepo&quot;, new InMemoryUserRepository());
+            }
+            repo = (UserRepository) ctx.getAttribute(&quot;userRepo&quot;);
+        }
+    }
+
+    // LISTAR (READ)
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        List&lt;User&gt; users = repo.findAll();
+        req.setAttribute(&quot;users&quot;, users);
+        req.getRequestDispatcher(&quot;/WEB-INF/views/list-users.jsp&quot;).forward(req, resp);
+    }
+
+    // CRIAR (CREATE)
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        String nome = req.getParameter(&quot;nome&quot;);
+        String email = req.getParameter(&quot;email&quot;);
+        repo.create(new User(null, nome, email));
+        resp.sendRedirect(req.getContextPath() + &quot;/users&quot;); // PRG
+    }
+
+    // ATUALIZAR (UPDATE)
+    @Override
+    protected void doPut(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        try {
+            Long id = Long.valueOf(req.getParameter(&quot;id&quot;));
+            String nome = req.getParameter(&quot;nome&quot;);
+            String email = req.getParameter(&quot;email&quot;);
+            repo.update(new User(id, nome, email));
+            resp.setStatus(HttpServletResponse.SC_NO_CONTENT); // 204
+        } catch (NoSuchElementException e) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, e.getMessage());
+        }
+    }
+
+    // DELETAR (DELETE)
+    @Override
+    protected void doDelete(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        Long id = Long.valueOf(req.getParameter(&quot;id&quot;));
+        boolean removed = repo.deleteById(id);
+        if (!removed) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, &quot;Usuário não encontrado&quot;);
+        } else {
+            resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+        }
+    }
+}
+</code></pre>
+<blockquote>
+<p><strong>Teste de PUT/DELETE</strong>: use <code>fetch</code> no browser ou <code>curl</code> (ex.: <code>curl -X PUT -d "id=1&amp;nome=...&amp;email=..." http://localhost:8080/app/users</code>). Para formulários HTML puros, crie um <strong>filtro</strong> que converta <code>POST</code> com <code>_method=PUT/DELETE</code>.</p>
+</blockquote>
+<hr />
+<h2>7) Visão com <strong>JSP</strong> (listar e criar)</h2>
+<pre><code class="language-jsp">&lt;%-- webapp/WEB-INF/views/list-users.jsp --%&gt;
+&lt;%@ page contentType=&quot;text/html; charset=UTF-8&quot; %&gt;
+&lt;%@ taglib prefix=&quot;c&quot; uri=&quot;http://java.sun.com/jsp/jstl/core&quot; %&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+  &lt;meta charset=&quot;UTF-8&quot; /&gt;
+  &lt;title&gt;Usuários&lt;/title&gt;
+  &lt;style&gt;
+    body { font-family: system-ui, Arial, sans-serif; margin: 2rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 0.5rem; }
+    th { background: #f5f5f5; text-align: left; }
+    form.inline { display: inline; }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Usuários&lt;/h1&gt;
+
+  &lt;h2&gt;Novo usuário&lt;/h2&gt;
+  &lt;form action=&quot;${pageContext.request.contextPath}/users&quot; method=&quot;post&quot;&gt;
+    &lt;input type=&quot;text&quot; name=&quot;nome&quot; placeholder=&quot;Nome&quot; required /&gt;
+    &lt;input type=&quot;email&quot; name=&quot;email&quot; placeholder=&quot;E-mail&quot; required /&gt;
+    &lt;button type=&quot;submit&quot;&gt;Adicionar&lt;/button&gt;
+  &lt;/form&gt;
+
+  &lt;h2&gt;Lista&lt;/h2&gt;
+  &lt;table&gt;
+    &lt;thead&gt;
+      &lt;tr&gt;&lt;th&gt;ID&lt;/th&gt;&lt;th&gt;Nome&lt;/th&gt;&lt;th&gt;E-mail&lt;/th&gt;&lt;th&gt;Ações&lt;/th&gt;&lt;/tr&gt;
+    &lt;/thead&gt;
+    &lt;tbody&gt;
+      &lt;c:forEach var=&quot;u&quot; items=&quot;${users}&quot;&gt;
+        &lt;tr&gt;
+          &lt;td&gt;${u.id}&lt;/td&gt;
+          &lt;td&gt;${u.nome}&lt;/td&gt;
+          &lt;td&gt;${u.email}&lt;/td&gt;
+          &lt;td&gt;
+            &lt;!-- Exemplo com fetch para DELETE --&gt;
+            &lt;button onclick=&quot;del(${u.id})&quot;&gt;Excluir&lt;/button&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/c:forEach&gt;
+    &lt;/tbody&gt;
+  &lt;/table&gt;
+
+  &lt;script&gt;
+    async function del(id) {
+      const resp = await fetch(`${location.origin}${'${pageContext.request.contextPath}'}/users?id=${id}`, { method: 'DELETE' });
+      if (resp.ok) location.reload(); else alert('Erro ao excluir');
+    }
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</code></pre>
+<blockquote>
+<p>A JSP recebe a lista de usuários via atributo de requisição (<code>users</code>) definido no <code>doGet</code>. Para atualizar, você pode criar outra JSP com formulário de edição e enviar via <code>fetch</code>
+(método PUT) ou via POST + filtro <code>_method</code>.</p>
+</blockquote>
+<hr />
+<h2>8) Fluxo ponta a ponta</h2>
+<ol>
+<li><strong>GET /users</strong> → <code>UsersServlet#doGet</code> busca <code>repo.findAll()</code> e faz <strong>forward</strong> para <code>list-users.jsp</code>.</li>
+<li><strong>POST /users</strong> → <code>UsersServlet#doPost</code> cria (<code>repo.create</code>) e faz <strong>redirect</strong> (PRG) para <code>/users</code>.</li>
+<li><strong>PUT /users</strong> → <code>UsersServlet#doPut</code> atualiza (<code>repo.update</code>) e retorna <strong>204</strong>.</li>
+<li><strong>DELETE /users</strong> → <code>UsersServlet#doDelete</code> apaga (<code>repo.deleteById</code>) e retorna <strong>204</strong> (ou 404 se não existir).</li>
+</ol>
+<hr />
+<h2>9) Estrutura sugerida do projeto (Maven)</h2>
+<pre><code>src/
+  main/
+    java/
+      com/exemplo/model/User.java
+      com/exemplo/repo/UserRepository.java
+      com/exemplo/repo/InMemoryUserRepository.java
+      com/exemplo/web/UsersServlet.java
+    webapp/
+      WEB-INF/
+        views/
+          list-users.jsp
+      index.jsp (opcional)
+</code></pre>
+<blockquote>
+<p>Com <strong>Servlet 5+</strong> (Jakarta), certifique‑se de usar as dependências <code>jakarta.servlet</code>/<code>jakarta.servlet-api</code> compatíveis com seu servidor (Tomcat 10+ usa <strong>Jakarta</strong>).</p>
+</blockquote>
+<hr />
+<h2>10) Exercícios rápidos</h2>
+<ol>
+<li>Adicione validação: não permitir e‑mails duplicados.</li>
+<li>Implemente <strong>findByEmail</strong> e um formulário de busca.</li>
+<li>Crie uma página de <strong>detalhe</strong> (<code>GET /users?id=...</code>) e outra de <strong>edição</strong>.</li>
+<li>Troque o armazenamento para um <code>Map&lt;Long, User&gt;</code> e compare complexidade.</li>
+</ol>
+<hr />
+<h2>Referências bibliográficas (introdução e aprofundamento)</h2>
+<ul>
+<li>Fielding, R. T. (2000). <em>Architectural Styles and the Design of Network-based Software Architectures</em> (REST).</li>
+<li>Oracle. <em>The Java™ EE/Jakarta EE Tutorial</em>: capítulos de <strong>Servlets</strong> e <strong>JSP</strong>.</li>
+<li>Hall, M.; Hall, L. <em>Core Servlets and JavaServer Pages</em>. (Eds. mais antigas são de livre acesso e excelentes para fundamentos.)</li>
+<li>Basham, B.; Sierra, K.; Bates, B. <em>Head First Servlets and JSP</em>. O’Reilly.</li>
+<li>Freeman, E.; Robson, E. <em>Head First Design Patterns</em> (para reforçar MVC e separação de responsabilidades).</li>
+<li>Dokumentação do <strong>Jakarta Servlet</strong> e <strong>JSTL/EL</strong> (especificações oficiais para versões atuais).</li>
+</ul>
+<hr />
+<p><strong>Fim.</strong></p>
+<p><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/default.min.css"></p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/java.min.js"></script>
+
+<script>hljs.highlightAll();</script>
